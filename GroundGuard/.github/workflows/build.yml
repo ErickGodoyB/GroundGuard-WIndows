@@ -1,0 +1,40 @@
+name: build-windows
+
+# Al subir un tag v* (por ejemplo v0.4.0) compila y publica un Release
+# con el instalador y el exe. Desde la pestaña Actions también se puede
+# lanzar a mano: en ese caso solo deja los archivos como artifact.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller pytest
+      - run: pytest -q
+      - run: pyinstaller --noconfirm --onefile --windowed --name GroundGuard --icon assets\groundguard.ico main.py
+      - run: choco install innosetup -y --no-progress
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GroundGuard-Setup
+          path: |
+            installer/GroundGuard-Setup.exe
+            dist/GroundGuard.exe
+      - name: Publicar Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            installer/GroundGuard-Setup.exe
+            dist/GroundGuard.exe
